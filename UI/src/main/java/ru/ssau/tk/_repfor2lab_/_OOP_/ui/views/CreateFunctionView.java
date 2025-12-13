@@ -1,3 +1,5 @@
+
+
 package ru.ssau.tk._repfor2lab_._OOP_.ui.views;
 
 import com.vaadin.flow.component.*;
@@ -17,10 +19,12 @@ import com.vaadin.flow.server.VaadinSession;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.core.type.TypeReference;
 
+import ru.ssau.tk._repfor2lab_._OOP_.controller.databaseDTO.PointsDTO;
+import ru.ssau.tk._repfor2lab_._OOP_.controller.databaseDTO.UserDTO;
+import ru.ssau.tk._repfor2lab_._OOP_.functions.SimpleFunctionRegistry;
 import ru.ssau.tk._repfor2lab_._OOP_.ui.MainLayout;
 import ru.ssau.tk._repfor2lab_._OOP_.ui.utils.BasicAuthClient;
 import ru.ssau.tk._repfor2lab_._OOP_.controller.databaseDTO.MathFunctionsDTO;
-import ru.ssau.tk._repfor2lab_._OOP_.controller.databaseDTO.PointsDTO;
 import ru.ssau.tk._repfor2lab_._OOP_.controller.databaseDTO.SimpleFunctionsDTO;
 
 import java.io.IOException;
@@ -36,19 +40,14 @@ public class CreateFunctionView extends VerticalLayout {
     private static final int AUTO_FILL_THRESHOLD = 20;
 
     private final ComboBox<String> creationMode = new ComboBox<>("Способ создания");
-    private final VerticalLayout centerContainer = new VerticalLayout(); // ← для полей ввода
-    private final VerticalLayout rightButtonBar = new VerticalLayout(); // ← для кнопок справа
+    private final VerticalLayout formContainer = new VerticalLayout();
 
-    // === Общие поля ===
     private TextField functionNameField;
-
-    // === Способ 1: ручной ввод ===
     private List<NumberField> xFields = new ArrayList<>();
     private List<NumberField> yFields = new ArrayList<>();
     private IntegerField pointCountField;
     private Button autoFillButton;
 
-    // === Способ 2: простая функция ===
     private ComboBox<String> simpleFunctionSelect;
     private NumberField leftBorderField;
     private NumberField rightBorderField;
@@ -60,55 +59,44 @@ public class CreateFunctionView extends VerticalLayout {
     public CreateFunctionView() {
         addClassName("create-function-view");
         setSpacing(true);
-        setSizeFull();
         setPadding(true);
-
-        // === Основной макет: центр + кнопки справа ===
-        HorizontalLayout mainLayout = new HorizontalLayout();
-        mainLayout.setSizeFull();
-        mainLayout.setAlignItems(Alignment.CENTER);
-
-        centerContainer.setSizeFull();
-        centerContainer.setPadding(false);
-        centerContainer.setSpacing(true);
-        centerContainer.setDefaultHorizontalComponentAlignment(Alignment.CENTER);
-
-        // Кнопки справа
-        Button backButton = new Button("Назад", e -> getUI().ifPresent(ui -> ui.navigate("main")));
-        Button createButton = new Button("Создать функцию", this::handleCreate);
-        rightButtonBar.add(backButton, createButton);
-        rightButtonBar.setSpacing(true);
-        rightButtonBar.setAlignItems(Alignment.END);
-
-        mainLayout.add(centerContainer, rightButtonBar);
-        mainLayout.expand(centerContainer);
+        setSizeFull();
+        // === ВСЁ ПО ЦЕНТРУ ===
+        setDefaultHorizontalComponentAlignment(Alignment.CENTER);
 
         creationMode.setItems("Ввести точки вручную", "Создать из простой функции");
-        creationMode.setValue("Ввести точки вручную");
+        creationMode.setWidth("300px");
         creationMode.addValueChangeListener(e -> {
             selectedMode = e.getValue().contains("точки") ? "points" : "simple";
             updateForm();
         });
 
-        add(new H2("Создание табулированной функции"), creationMode, mainLayout);
+        Button createButton = new Button("Создать функцию", this::handleCreate);
+        Button backButton = new Button("Назад", e -> getUI().ifPresent(ui -> ui.navigate("main")));
+
+        add(new H2("Создание табулированной функции"));
+        add(creationMode);
+        add(formContainer);
+        add(createButton, backButton);
         updateForm();
     }
 
     private void updateForm() {
-        centerContainer.removeAll();
+        formContainer.removeAll();
         xFields.clear();
         yFields.clear();
 
-        // Имя функции
+        // === Имя функции — обязательно для обоих способов ===
         functionNameField = new TextField("Имя функции");
         functionNameField.setRequiredIndicatorVisible(true);
         functionNameField.setPlaceholder("Введите имя...");
-        centerContainer.add(functionNameField);
+        formContainer.add(functionNameField);
 
         if ("points".equals(selectedMode)) {
+            // === Способ 1: ручной ввод ===
             pointCountField = new IntegerField("Количество точек");
             pointCountField.setMin(2);
-            pointCountField.setMax(1000); // разрешим до 1000
+            pointCountField.setMax(1000);
             pointCountField.setValue(2);
             pointCountField.addValueChangeListener(e -> {
                 Integer val = e.getValue();
@@ -116,10 +104,10 @@ public class CreateFunctionView extends VerticalLayout {
                     createPointInputs(val);
                 }
             });
-
-            centerContainer.add(new FormLayout(pointCountField));
+            formContainer.add(new FormLayout(pointCountField));
 
         } else {
+            // === Способ 2: простая функция ===
             simpleFunctionSelect = new ComboBox<>("Простая функция");
             loadSimpleFunctions();
 
@@ -133,22 +121,20 @@ public class CreateFunctionView extends VerticalLayout {
             FormLayout form = new FormLayout();
             form.add(simpleFunctionSelect, leftBorderField, rightBorderField, amountOfDotsField);
             form.setMaxWidth("500px");
-            centerContainer.add(form);
+            formContainer.add(form);
         }
     }
 
     private void createPointInputs(int count) {
-        // Удаляем старые поля
-        centerContainer.getChildren()
-                .filter(comp -> comp.getClass() == VerticalLayout.class && comp != centerContainer)
-                .forEach(centerContainer::remove);
+        formContainer.getChildren()
+                .filter(comp -> comp instanceof VerticalLayout && comp != formContainer)
+                .forEach(formContainer::remove);
 
         xFields.clear();
         yFields.clear();
 
         VerticalLayout pointsLayout = new VerticalLayout();
         pointsLayout.setSpacing(true);
-        pointsLayout.setPadding(false);
         pointsLayout.setDefaultHorizontalComponentAlignment(Alignment.CENTER);
 
         for (int i = 0; i < count; i++) {
@@ -156,26 +142,22 @@ public class CreateFunctionView extends VerticalLayout {
             NumberField yField = new NumberField("y" + (i + 1));
             xFields.add(xField);
             yFields.add(yField);
-
-            HorizontalLayout row = new HorizontalLayout(xField, yField);
-            row.setSpacing(true);
-            row.setDefaultVerticalComponentAlignment(Alignment.BASELINE);
-            pointsLayout.add(row);
+            pointsLayout.add(new HorizontalLayout(xField, yField));
         }
 
-        centerContainer.add(pointsLayout);
+        formContainer.add(pointsLayout);
 
-        // === Кнопка автозаполнения (если >20 точек) ===
         if (count > AUTO_FILL_THRESHOLD && autoFillButton == null) {
             autoFillButton = new Button("Заполнить автоматически (линейно)", e -> autoFillPoints());
-            centerContainer.add(autoFillButton);
+            formContainer.add(autoFillButton);
         } else if (count <= AUTO_FILL_THRESHOLD && autoFillButton != null) {
-            centerContainer.remove(autoFillButton);
+            formContainer.remove(autoFillButton);
             autoFillButton = null;
         }
     }
 
     private void autoFillPoints() {
+        // (реализация как в предыдущей версии)
         Double x0 = xFields.get(0).getValue();
         Double y0 = yFields.get(0).getValue();
         Double xN = xFields.get(xFields.size() - 1).getValue();
@@ -192,22 +174,18 @@ public class CreateFunctionView extends VerticalLayout {
 
         int n = xFields.size();
         double step = (xN - x0) / (n - 1);
-
         for (int i = 0; i < n; i++) {
             double x = x0 + i * step;
-            double y = y0 + (yN - y0) * i / (n - 1); // линейная интерполяция
+            double y = y0 + (yN - y0) * i / (n - 1);
             xFields.get(i).setValue(x);
             yFields.get(i).setValue(y);
         }
-
         Notification.show("Автоматическое заполнение завершено", 2000, Notification.Position.MIDDLE);
     }
 
-    // ————— ОСТАЛЬНАЯ ЛОГИКА (loadSimpleFunctions, handleCreate, createFromPoints и т.д.) —————
-
     private void loadSimpleFunctions() {
         try {
-            var response = BasicAuthClient.sendGet("/simple-functions");
+            var response = BasicAuthClient.sendGet("/simple-functions/sorted");
             if (response.statusCode() == 200) {
                 List<SimpleFunctionsDTO> functions = mapper.readValue(
                         response.body(),
@@ -215,7 +193,6 @@ public class CreateFunctionView extends VerticalLayout {
                 );
                 List<String> names = functions.stream()
                         .map(SimpleFunctionsDTO::getLocalName)
-                        .sorted()
                         .collect(Collectors.toList());
                 simpleFunctionSelect.setItems(names);
             }
@@ -225,15 +202,16 @@ public class CreateFunctionView extends VerticalLayout {
     }
 
     private void handleCreate(ClickEvent<Button> event) {
-        String name = functionNameField.getValue();
-        if (name == null || name.trim().isEmpty()) {
+        String userProvidedName = functionNameField.getValue();
+        if (userProvidedName == null || userProvidedName.trim().isEmpty()) {
             Notification.show("Укажите имя функции", 3000, Notification.Position.MIDDLE);
             return;
         }
+
         if ("points".equals(selectedMode)) {
-            createFromPoints(name.trim());
+            createFromPoints(userProvidedName.trim());
         } else {
-            createFromSimpleFunction(name.trim());
+            createFromSimpleFunction(userProvidedName.trim());
         }
     }
 
@@ -297,8 +275,9 @@ public class CreateFunctionView extends VerticalLayout {
             List<PointsDTO> points = IntStream.range(0, xList.size())
                     .mapToObj(i -> {
                         PointsDTO p = new PointsDTO();
-                        p.setXvalue(xList.get(i));
-                        p.setYvalue(yList.get(i));
+                        p.setXValue(xList.get(i));
+                        p.setYValue(yList.get(i));
+                        p.setFunctionId(functionId);
                         return p;
                     })
                     .collect(Collectors.toList());
@@ -323,15 +302,14 @@ public class CreateFunctionView extends VerticalLayout {
         }
     }
 
-    private void createFromSimpleFunction(String functionName) {
-        // (оставляем как в предыдущей версии)
+    private void createFromSimpleFunction(String userProvidedName) {
         try {
-            String funcName = simpleFunctionSelect.getValue();
+            String localizedFuncName = simpleFunctionSelect.getValue(); // ← "Квадратичная функция"
             Double left = leftBorderField.getValue();
             Double right = rightBorderField.getValue();
             Integer dots = amountOfDotsField.getValue();
 
-            if (funcName == null || funcName.isEmpty()) {
+            if (localizedFuncName == null || localizedFuncName.isEmpty()) {
                 Notification.show("Выберите функцию", 3000, Notification.Position.MIDDLE);
                 return;
             }
@@ -339,19 +317,24 @@ public class CreateFunctionView extends VerticalLayout {
                 Notification.show("Заполните все поля", 3000, Notification.Position.MIDDLE);
                 return;
             }
+            if (left >= right) {
+                Notification.show("Левая граница должна быть < правой", 3000, Notification.Position.MIDDLE);
+                return;
+            }
 
             String login = (String) VaadinSession.getCurrent().getAttribute("login");
             int userId = getUserIdByLogin(login);
 
-            MathFunctionsDTO funcDto = new MathFunctionsDTO();
-            funcDto.setFunctionName(functionName);
-            funcDto.setAmountOfDots(dots);
-            funcDto.setLeftBorder(left);
-            funcDto.setRightBorder(right);
-            funcDto.setFunctionType("simple");
-            funcDto.setOwnerId(userId);
+            MathFunctionsDTO dto = new MathFunctionsDTO();
+            dto.setFunctionName(userProvidedName);
+            dto.setAmountOfDots(dots);
+            dto.setLeftBorder(left);
+            dto.setRightBorder(right);
+            dto.setFunctionType("tabulated");
+            dto.setOwnerId(userId);
+//            dto.setLocalizedName(localizedFuncName); // ← КЛЮЧЕВОЕ ПОЛЕ!
 
-            String json = mapper.writeValueAsString(funcDto);
+            String json = new ObjectMapper().writeValueAsString(dto);
             var response = BasicAuthClient.sendPost("/math-functions/create/" + userId, json);
 
             if (response.statusCode() == 201) {
@@ -361,6 +344,49 @@ public class CreateFunctionView extends VerticalLayout {
                 String error = BasicAuthClient.extractErrorMessage(response.body());
                 Notification.show("Ошибка: " + error, 5000, Notification.Position.MIDDLE);
             }
+
+            //!!!
+
+            // Получаем ID функции
+            var searchResp = BasicAuthClient.sendGet("/math-functions/get-by-function-name/" + userProvidedName);
+            if (searchResp.statusCode() != 200) {
+                Notification.show("Не удалось найти функцию", 4000, Notification.Position.MIDDLE);
+                return;
+            }
+            List<MathFunctionsDTO> found = mapper.readValue(searchResp.body(), new TypeReference<>() {});
+            if (found.isEmpty()) {
+                Notification.show("Функция не найдена", 4000, Notification.Position.MIDDLE);
+                return;
+            }
+            int functionId = found.get(0).getFunctionId();
+
+            //Нужно создать ф-цию по типу выбранной
+
+            String f_type = "";
+
+            var response1 = BasicAuthClient.sendGet("/users/get/" + login);
+            if (response1.statusCode() == 200) {
+                UserDTO user = mapper.readValue(response1.body(), new TypeReference<>() {});
+                f_type = user.getFactoryType();
+            }
+
+            List<PointsDTO> points = SimpleFunctionRegistry.CreatePoints(localizedFuncName, left, right, dots,
+                    f_type, functionId);
+
+            Map<String, List<PointsDTO>> payload = new HashMap<>();
+            payload.put("points", points);
+            String pointsJson = mapper.writeValueAsString(payload);
+
+            var pointsResp = BasicAuthClient.sendPost("/points/create-points/" + functionId, pointsJson);
+
+            if (pointsResp.statusCode() == 201) {
+                Notification.show("Функция успешно создана!", 4000, Notification.Position.MIDDLE);
+                getUI().ifPresent(ui -> ui.navigate("my-functions"));
+            } else {
+                String error = BasicAuthClient.extractErrorMessage(pointsResp.body());
+                Notification.show("Ошибка точек: " + error, 5000, Notification.Position.MIDDLE);
+            }
+
         } catch (Exception e) {
             Notification.show("Ошибка: " + e.getMessage(), 5000, Notification.Position.MIDDLE);
         }
@@ -368,6 +394,8 @@ public class CreateFunctionView extends VerticalLayout {
 
     private int getUserIdByLogin(String login) throws IOException, InterruptedException, URISyntaxException {
         var response = BasicAuthClient.sendGet("/users/get-id-by-login/" + login);
-        return mapper.readValue(response.body(), Integer.class);
+        return new ObjectMapper().readValue(response.body(), Integer.class);
     }
+
+    // createFromPoints() — оставьте как есть (с отправкой x/y)
 }

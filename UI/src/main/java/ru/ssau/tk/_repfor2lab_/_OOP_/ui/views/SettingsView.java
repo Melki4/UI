@@ -1,17 +1,18 @@
 package ru.ssau.tk._repfor2lab_._OOP_.ui.views;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.combobox.ComboBox;
 import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
-import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
+import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.server.VaadinSession;
-import ru.ssau.tk._repfor2lab_._OOP_.controller.databaseDTO.UserDTO;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import ru.ssau.tk._repfor2lab_._OOP_.ui.MainLayout;
 import ru.ssau.tk._repfor2lab_._OOP_.ui.utils.BasicAuthClient;
+import ru.ssau.tk._repfor2lab_._OOP_.controller.databaseDTO.UserDTO;
 
 import java.io.IOException;
 import java.net.URISyntaxException;
@@ -28,7 +29,7 @@ public class SettingsView extends VerticalLayout {
         addClassName("settings-view");
         setPadding(true);
 
-        factorySelect.setItems("array", "linked-list");
+        factorySelect.setItems("array", "list");
         factorySelect.setPlaceholder("Выберите");
 
         add(new H2("Настройки"), factorySelect, saveBtn);
